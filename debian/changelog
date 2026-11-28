@@ -1,3 +1,9 @@
+phi-adapter-z2m (0.0~git202611282001.717d9a0-1) trixie; urgency=medium
+
+  * Rebuilt against phi-adapter-sdk 0.42.0
+
+ -- Marius Schumacher <marius.schumacher@phisys.com>  Sat, 28 Nov 2026 20:01:41 +0100
+
 phi-adapter-z2m (0.0~git202610272107.0bee9b0-1) trixie; urgency=medium
 
   * MQTT client from phi-runtime (libphi-runtime-mqtt).
