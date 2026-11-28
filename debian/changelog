@@ -1,3 +1,15 @@
+phi-adapter-z2m (0.0~git202611282144.2ecfdf2-1) trixie; urgency=medium
+
+  * Channel role (SDK 0.42.0): thermostat and target exposes (*_setpoint,
+    target_temperature/humidity) are Setpoint channels, in degrees of kind
+    Temperature; min/max exposes of a quantity (min_temperature,
+    max_temperature, ...) and over/undervoltage, -current, -power thresholds
+    are Upper/LowerLimit channels (placement Settings by default). Bare
+    helpers such as min_brightness stay no channel. Build-Depends the SDK
+    >= 0.42.0.
+
+ -- Marius Schumacher <marius.schumacher@phisys.com>  Sat, 28 Nov 2026 22:44:26 +0100
+
 phi-adapter-z2m (0.0~git202611282025.57f4a44-1) trixie; urgency=medium
 
   * Dial remotes: no action_* helper channels and no raw brightness;
