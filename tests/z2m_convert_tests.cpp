@@ -340,6 +340,43 @@ void testATapDialHasNoHelperChannels()
     PHI_CHECK(dial.channels.size() == 9);
 }
 
+/// A thermostat's targets are setpoints and its allowed range are limits; the
+/// room temperature stays a reading.
+void testAThermostatHasSetpointsAndLimits()
+{
+    const DeviceEntry trv = buildDeviceEntry(parseObject(R"({
+      "friendly_name": "TRV", "ieee_address": "0x7", "model_id": "TS0601",
+      "definition": { "model": "TRV", "exposes": [
+        { "type": "climate", "features": [
+          { "type": "numeric", "property": "occupied_heating_setpoint", "access": 7, "unit": "°C",
+            "value_min": 5, "value_max": 30, "value_step": 0.5 },
+          { "type": "numeric", "property": "local_temperature", "access": 5, "unit": "°C" } ] },
+        { "type": "numeric", "property": "min_temperature", "access": 7, "unit": "°C", "value_min": 5, "value_max": 15 },
+        { "type": "numeric", "property": "max_temperature", "access": 7, "unit": "°C", "value_min": 15, "value_max": 35 },
+        { "type": "numeric", "property": "overvoltage_threshold", "access": 7, "unit": "V" },
+        { "type": "numeric", "property": "undervoltage_threshold", "access": 7, "unit": "V" },
+        { "type": "numeric", "property": "min_brightness", "access": 7 }
+      ] } })"), ExposeFilter{});
+    const v1::Channel *setpoint = channelById(trv.channels, "occupied_heating_setpoint");
+    PHI_CHECK(setpoint != nullptr);
+    if (setpoint) {
+        PHI_CHECK(setpoint->role() == v1::ChannelRole::Setpoint);
+        PHI_CHECK(setpoint->kind() == v1::ChannelKind::Temperature);
+        PHI_CHECK(setpoint->placement() == v1::ChannelPlacement::Default);
+    }
+    const v1::Channel *local = channelById(trv.channels, "local_temperature");
+    PHI_CHECK(local != nullptr && local->role() == v1::ChannelRole::Measurement);
+    const v1::Channel *minT = channelById(trv.channels, "min_temperature");
+    const v1::Channel *maxT = channelById(trv.channels, "max_temperature");
+    PHI_CHECK(minT != nullptr && minT->role() == v1::ChannelRole::LowerLimit);
+    PHI_CHECK(maxT != nullptr && maxT->role() == v1::ChannelRole::UpperLimit);
+    const v1::Channel *over = channelById(trv.channels, "overvoltage_threshold");
+    const v1::Channel *under = channelById(trv.channels, "undervoltage_threshold");
+    PHI_CHECK(over != nullptr && over->role() == v1::ChannelRole::UpperLimit);
+    PHI_CHECK(under != nullptr && under->role() == v1::ChannelRole::LowerLimit);
+    PHI_CHECK(channelById(trv.channels, "min_brightness") == nullptr);
+}
+
 /// The static config's suppression lists apply by model id.
 void testSuppressedPropertiesAreNotChannels()
 {
@@ -501,6 +538,7 @@ int main()
     testEnumsKeepTheirNumbers();
     testARemoteBecomesButtonsAndADial();
     testATapDialHasNoHelperChannels();
+    testAThermostatHasSetpointsAndLimits();
     testSuppressedPropertiesAreNotChannels();
     testBridgeFacts();
     testTheConfigurationReachesTheClient();

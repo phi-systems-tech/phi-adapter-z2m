@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <initializer_list>
 #include <optional>
 
 #include "phi/adapter/v1/enum_names.h"
@@ -381,6 +382,41 @@ bool isDialHelperProperty(const std::string &property)
         || property == "action_step_size" || property == "brightness";
 }
 
+bool containsAny(const std::string &text, std::initializer_list<const char *> tokens)
+{
+    for (const char *token : tokens) {
+        if (text.find(token) != std::string::npos)
+            return true;
+    }
+    return false;
+}
+
+/// A min/max exposed for a physical quantity is a limit the device acts on
+/// (a thermostat's allowed range, a voltage cut-off); a bare helper such as
+/// min_brightness is not a channel.
+bool isQuantityMinMax(const std::string &propLower)
+{
+    return containsAny(propLower, {"temperature", "humidity", "voltage", "current", "power", "setpoint"});
+}
+
+/// What the value of an expose means: the target a thermostat works towards, a
+/// threshold it acts at, or (the default) a reading.
+v1::ChannelRole roleForProperty(const std::string &propLower)
+{
+    if (containsAny(propLower, {"setpoint", "target_temp", "target_hum"}))
+        return v1::ChannelRole::Setpoint;
+    if (containsAny(propLower, {"overvoltage", "over_voltage", "overcurrent", "over_current", "overpower",
+                                "over_power"}))
+        return v1::ChannelRole::UpperLimit;
+    if (containsAny(propLower, {"undervoltage", "under_voltage"}))
+        return v1::ChannelRole::LowerLimit;
+    const bool isMax = propLower.rfind("max_", 0) == 0 || str::endsWithIgnoreCase(propLower, "_max");
+    const bool isMin = propLower.rfind("min_", 0) == 0 || str::endsWithIgnoreCase(propLower, "_min");
+    if ((isMax || isMin) && isQuantityMinMax(propLower))
+        return isMax ? v1::ChannelRole::UpperLimit : v1::ChannelRole::LowerLimit;
+    return v1::ChannelRole::Measurement;
+}
+
 void addChannelFromExpose(const Json &expose, const ExposeFilter &filter, DeviceEntry &entry)
 {
     const std::string property = jsonString(expose, "property");
@@ -392,7 +428,7 @@ void addChannelFromExpose(const Json &expose, const ExposeFilter &filter, Device
     const bool isMinMaxHelper = propLower == "min" || propLower == "max"
         || propLower.rfind("min_", 0) == 0 || propLower.rfind("max_", 0) == 0
         || str::endsWithIgnoreCase(propLower, "_min") || str::endsWithIgnoreCase(propLower, "_max");
-    if (isMinMaxHelper)
+    if (isMinMaxHelper && !isQuantityMinMax(propLower))
         return;
 
     std::string endpoint;
@@ -448,6 +484,18 @@ void addChannelFromExpose(const Json &expose, const ExposeFilter &filter, Device
     }
     if (isEnum)
         channel.setDataType(v1::ChannelDataType::Enum);
+
+    const v1::ChannelRole role = roleForProperty(propLower);
+    if (role != v1::ChannelRole::Measurement) {
+        channel.setRole(role);
+        // A target or a limit in degrees is a temperature, so the dial and the
+        // conversions treat it as one.
+        const std::string roleUnit = jsonString(expose, "unit");
+        if (mapping == nullptr && isNumeric && (roleUnit == "°C" || roleUnit == "C")) {
+            channel.setKind(v1::ChannelKind::Temperature);
+            channel.setUnit(roleUnit);
+        }
+    }
 
     const int access = jsonInt(expose, "access", kAccessState);
     channel.setFlags(flagsFromAccess(access));
