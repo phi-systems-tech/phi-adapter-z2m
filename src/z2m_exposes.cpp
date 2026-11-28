@@ -359,6 +359,28 @@ void addActionChannels(const Json &expose, const std::string &property, const st
     }
 }
 
+bool hasDialAction(const std::vector<Json> &exposes)
+{
+    for (const Json &expose : exposes) {
+        if (jsonString(expose, "property") != "action")
+            continue;
+        const Json values = jsonValue(expose, "values");
+        if (!values.is_array())
+            continue;
+        for (const Json &value : values) {
+            if (value.is_string() && isDialAction(str::trimmed(value.get<std::string>())))
+                return true;
+        }
+    }
+    return false;
+}
+
+bool isDialHelperProperty(const std::string &property)
+{
+    return property == "action_direction" || property == "action_type" || property == "action_time"
+        || property == "action_step_size" || property == "brightness";
+}
+
 void addChannelFromExpose(const Json &expose, const ExposeFilter &filter, DeviceEntry &entry)
 {
     const std::string property = jsonString(expose, "property");
@@ -410,6 +432,8 @@ void addChannelFromExpose(const Json &expose, const ExposeFilter &filter, Device
                                      endpoint));
     if (mapping != nullptr) {
         channel.setKind(mapping->kind);
+        if (mapping->kind == v1::ChannelKind::LinkQuality)
+            channel.setPlacement(v1::ChannelPlacement::Diagnostics);
         channel.setDataType(mapping->dataType);
         channel.setUnit(mapping->unit);
     } else if (isEnum) {
@@ -763,8 +787,16 @@ DeviceEntry buildDeviceEntry(const Json &obj, const ExposeFilter &filter)
     if (!entry.coordinator)
         entry.device.setDeviceClass(inferDeviceClass(exposes));
 
-    for (const Json &expose : exposes)
+    // A dial remote carries its rotation in the one Dial Rotation channel.
+    // The helper properties zigbee2mqtt publishes next to the action (step
+    // size, direction, type, time) and the raw dial position are inputs of the
+    // dial handler, read from the payload, never channels of their own.
+    const bool dialRemote = hasDialAction(exposes);
+    for (const Json &expose : exposes) {
+        if (dialRemote && isDialHelperProperty(jsonString(expose, "property")))
+            continue;
         addChannelFromExpose(expose, filter, entry);
+    }
 
     v1::Channel availability;
     availability.setExternalId(kAvailabilityChannel);

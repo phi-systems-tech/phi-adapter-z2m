@@ -88,6 +88,9 @@ std::string errorText(const Json &response, const char *fallback)
 
 class Z2mInstance final : public sdk::AdapterInstance
 {
+public:
+    explicit Z2mInstance(ExposeFilter filter) : m_filter(std::move(filter)) {}
+
 protected:
     bool start() override
     {
@@ -137,7 +140,10 @@ protected:
         const std::string previousBaseTopic = m_baseTopic;
         m_info = request.adapter();
         m_meta = parseObject(request.adapter().metaJson());
-        m_filter = ExposeFilter::fromStaticConfig(parseObject(request.staticConfigJson()));
+        // Core sends the static config with the factory bootstrap only; an
+        // instance's config.changed carries none, and must not wipe the filter.
+        if (!request.staticConfigJson().empty())
+            m_filter = ExposeFilter::fromStaticConfig(parseObject(request.staticConfigJson()));
         applyConfig();
         m_lifecycle = Lifecycle::Running;
 
@@ -1568,9 +1574,9 @@ mqtt::Settings mqttSettingsFor(const v1::Adapter &adapter, const Json &meta)
     return settings;
 }
 
-std::unique_ptr<sdk::AdapterInstance> makeInstance()
+std::unique_ptr<sdk::AdapterInstance> makeInstance(ExposeFilter filter)
 {
-    return std::make_unique<Z2mInstance>();
+    return std::make_unique<Z2mInstance>(std::move(filter));
 }
 
 } // namespace phicore::z2m::ipc

@@ -63,7 +63,10 @@ protected:
     std::unique_ptr<sdk::AdapterInstance> createInstance(const sdk::ExternalId &externalId) override
     {
         (void)externalId;
-        return makeInstance();
+        // Host thread: bootstrap() is the static config core sent with the
+        // factory handshake. The instance's own config.changed carries none.
+        return makeInstance(
+            ExposeFilter::fromStaticConfig(parseObject(hasBootstrap() ? bootstrap().staticConfigJson() : std::string())));
     }
 
     void onFactoryActionInvoke(const sdk::AdapterActionInvokeRequest &request) override

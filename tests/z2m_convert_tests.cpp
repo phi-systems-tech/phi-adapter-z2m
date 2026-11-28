@@ -302,6 +302,44 @@ void testARemoteBecomesButtonsAndADial()
     PHI_CHECK(channelById(plain.channels, "action") != nullptr);
 }
 
+/// The Hue Tap Dial exposes, as zigbee-herdsman-converters defines them, with
+/// an empty filter: buttons, one dial channel, battery and diagnostics - never
+/// the action helpers or the raw dial position.
+void testATapDialHasNoHelperChannels()
+{
+    std::string actions;
+    for (int button = 1; button <= 4; ++button) {
+        for (const char *what : {"press", "press_release", "hold", "hold_release"})
+            actions += "\"button_" + std::to_string(button) + "_" + what + "\",";
+    }
+    actions += R"("dial_rotate_left_step","dial_rotate_left_slow","dial_rotate_left_fast",
+        "dial_rotate_right_step","dial_rotate_right_slow","dial_rotate_right_fast",
+        "brightness_step_up","brightness_step_down")";
+    const DeviceEntry dial = buildDeviceEntry(parseObject(R"({
+      "friendly_name": "Dial switch", "ieee_address": "0x6", "model_id": "RDM002",
+      "definition": { "model": "8719514440937/8719514440999", "exposes": [
+        { "type": "numeric", "property": "battery", "access": 1, "value_min": 0, "value_max": 100 },
+        { "type": "enum", "property": "action", "access": 1, "values": [)" + actions + R"(] },
+        { "type": "enum", "property": "action_direction", "access": 1, "values": ["right","left"] },
+        { "type": "enum", "property": "action_type", "access": 1, "values": ["step","rotate"] },
+        { "type": "numeric", "property": "action_time", "access": 1, "value_min": 0, "value_max": 255 },
+        { "type": "numeric", "property": "brightness", "access": 1, "value_min": 0, "value_max": 255 },
+        { "type": "numeric", "property": "action_step_size", "access": 1, "value_min": 0, "value_max": 255 },
+        { "type": "numeric", "property": "linkquality", "access": 1, "value_min": 0, "value_max": 255 }
+      ] } })"), ExposeFilter{});
+    for (const char *id : {"button1", "button2", "button3", "button4", "dial", "battery", "linkquality"})
+        PHI_CHECK(channelById(dial.channels, id) != nullptr);
+    PHI_CHECK(channelById(dial.channels, "button1")->kind() == v1::ChannelKind::ButtonEvent);
+    PHI_CHECK(channelById(dial.channels, "dial")->kind() == v1::ChannelKind::RelativeRotation);
+    PHI_CHECK(channelById(dial.channels, "linkquality")->placement() == v1::ChannelPlacement::Diagnostics);
+    PHI_CHECK(channelById(dial.channels, "battery")->placement() == v1::ChannelPlacement::Default);
+    for (const char *id : {"action_direction", "action_type", "action_time", "action_step_size", "brightness"})
+        PHI_CHECK(channelById(dial.channels, id) == nullptr);
+    PHI_CHECK(channelById(dial.channels, "action") == nullptr);
+    // 4 buttons + dial + battery + linkquality + connectivity + update
+    PHI_CHECK(dial.channels.size() == 9);
+}
+
 /// The static config's suppression lists apply by model id.
 void testSuppressedPropertiesAreNotChannels()
 {
@@ -462,6 +500,7 @@ int main()
     testReadingsAndCommandsAgree();
     testEnumsKeepTheirNumbers();
     testARemoteBecomesButtonsAndADial();
+    testATapDialHasNoHelperChannels();
     testSuppressedPropertiesAreNotChannels();
     testBridgeFacts();
     testTheConfigurationReachesTheClient();

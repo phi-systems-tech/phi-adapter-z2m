@@ -9,6 +9,7 @@
 
 #include "phi/adapter/sdk/sidecar.h"
 
+#include "z2m_exposes.h"
 #include "z2m_json.h"
 #include "phi/runtime/mqtt/client.h"
 
@@ -23,6 +24,6 @@ namespace mqtt = phi::runtime::mqtt;
 /// ask for any, right up until the broker starts asking.
 mqtt::Settings mqttSettingsFor(const phicore::adapter::v1::Adapter &adapter, const Json &meta);
 
-std::unique_ptr<phicore::adapter::sdk::AdapterInstance> makeInstance();
+std::unique_ptr<phicore::adapter::sdk::AdapterInstance> makeInstance(ExposeFilter filter);
 
 } // namespace phicore::z2m::ipc
