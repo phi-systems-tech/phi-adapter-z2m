@@ -1,3 +1,10 @@
+phi-adapter-z2m (0.0~git202611282025.57f4a44-1) trixie; urgency=medium
+
+  * Dial remotes: no action_* helper channels and no raw brightness;
+    the z2m-config filter survives config.changed
+
+ -- Marius Schumacher <marius.schumacher@phisys.com>  Sat, 28 Nov 2026 20:25:53 +0100
+
 phi-adapter-z2m (0.0~git202611282001.717d9a0-1) trixie; urgency=medium
 
   * Rebuilt against phi-adapter-sdk 0.42.0
